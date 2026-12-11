@@ -1,0 +1,57 @@
+name: Build and Release foobar2000 Component
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download and extract foobar2000 SDK
+        shell: pwsh
+        run: |
+          $ProgressPreference = 'SilentlyContinue'
+          $baseUrl = 'https://foobar2000.org'
+          $page = Invoke-WebRequest -Uri "$baseUrl/SDK" -UseBasicParsing
+          $href = ($page.Links | Where-Object { $_.href -match 'SDK-.*\.zip$' } | Select-Object -First 1).href
+          if ($href -notmatch '^http') { $href = "$baseUrl$href" }
+          Invoke-WebRequest -Uri $href -OutFile 'sdk.zip'
+          Expand-Archive -Path 'sdk.zip' -DestinationPath '.' -Force
+          Remove-Item 'sdk.zip' -Force
+
+      - name: Configure and build x86 (32-bit)
+        run: |
+          cmake -B build32 -A Win32
+          cmake --build build32 --config Release
+
+      - name: Configure and build x64 (64-bit)
+        run: |
+          cmake -B build64 -A x64
+          cmake --build build64 --config Release
+
+      - name: Package universal .fb2k-component (x86 + x64)
+        shell: pwsh
+        run: |
+          $tag = $env:GITHUB_REF_NAME -replace '^v', ''
+          $pkgName = "foo_out_cast-$tag.fb2k-component"
+          New-Item -ItemType Directory -Path "pkg\x64" -Force | Out-Null
+          Copy-Item "build32\Release\foo_out_cast.dll" "pkg\foo_out_cast.dll" -Force
+          Copy-Item "build64\Release\foo_out_cast.dll" "pkg\x64\foo_out_cast.dll" -Force
+          Compress-Archive -Path "pkg\*" -DestinationPath "foo_out_cast-$tag.zip" -Force
+          Move-Item "foo_out_cast-$tag.zip" "$pkgName" -Force
+          echo "COMPONENT_FILE=$pkgName" >> $env:GITHUB_ENV
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ env.COMPONENT_FILE }}
+          generate_release_notes: true
