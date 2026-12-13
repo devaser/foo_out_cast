@@ -100,7 +100,7 @@ public:
             12, 196, 473, 126, hwnd, (HMENU)IDC_LIST_DEVICES, core_api::get_my_instance(), nullptr);
         SendMessageW(m_listDevices, WM_SETFONT, (WPARAM)hFont, TRUE);
 
-        addLabel(L"Chromecast Output v1.1.0 - by devaser (https://github.com/devaser)", 12, 330, 470, 18);
+        addLabel(L"Chromecast Output v1.1.1 - by devaser (https://github.com/devaser)", 12, 330, 470, 18);
 
         LoadSettings();
         RefreshDevicesList();
