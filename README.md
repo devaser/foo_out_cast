@@ -54,6 +54,12 @@ cmake --build . --config Release
 cd ..
 ```
 
+## Support & Discussion
+
+https://hydrogenaudio.org/index.php/topic,130302
+
+
+
 ## License
 
 This project is licensed under the **GNU General Public License v3.0 (GPL-3.0)** - see the [LICENSE](LICENSE) file for details.
