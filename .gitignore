@@ -30,3 +30,11 @@ foobar2000/
 *.exp
 *.pdb
 *.fb2k-component
+
+
+scriptcambiarversion.txt
+libPPUI/
+pfc/
+sdk-license.txt
+sdk-readme.html
+*.fb2k-component

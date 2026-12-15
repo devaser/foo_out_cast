@@ -19,7 +19,7 @@ Stream lossless audio directly from foobar2000 to Chromecast devices, Google Nes
 
 ## Installation
 
-1. Download **`foo_out_cast-1.1.1.fb2k-component`** from the [Releases](https://github.com/devaser/foo_out_cast) page (supports both **x86 32-bit** and **x64 64-bit** foobar2000).
+1. Download **`foo_out_cast-1.1.2.fb2k-component`** from the [Releases](https://github.com/devaser/foo_out_cast) page (supports both **x86 32-bit** and **x64 64-bit** foobar2000).
 2. Open **foobar2000** and go to `File -> Preferences -> Components`.
 3. Click **Install...** (or drag and drop the `.fb2k-component` file into the window) and click **Apply** to restart foobar2000.
 4. Go to `File -> Preferences -> Playback -> Output` and select your Chromecast device (`<Device Name> (Chromecast)`).

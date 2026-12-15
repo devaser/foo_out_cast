@@ -3,7 +3,7 @@
 
 DECLARE_COMPONENT_VERSION(
     "Chromecast Output",
-    "1.1.1",
+    "1.1.2",
     "Native Google Cast / Chromecast audio output component for foobar2000.\n"
     "Supports 16-bit WAV and 24-bit FLAC lossless streaming, automatic 5.1/7.1 downmix,\n"
     "and real-time track metadata.\n\n"

@@ -1,8 +1,11 @@
 #include "../foobar2000/SDK/foobar2000.h"
 #include "prefs.h"
 #include "mdns_discovery.h"
+#include <uxtheme.h>
 #include <string>
 #include <algorithm>
+
+#pragma comment(lib, "uxtheme.lib")
 
 static const GUID g_guid_cfg_format_mode =
 { 0x11a2b3c4, 0x5d6e, 0x4789, { 0x8a, 0x1b, 0x2c, 0x3d, 0x4e, 0x5f, 0x60, 0x71 } };
@@ -34,12 +37,49 @@ enum {
     IDC_EDIT_BUFFER_MS = 1007
 };
 
+static bool IsFoobarDarkMode() {
+    return ui_config_manager::g_is_dark_mode();
+}
+
+
 class CChromecastPrefsInstance : public preferences_page_instance {
 public:
     CChromecastPrefsInstance(HWND /*parent*/, preferences_page_callback::ptr callback)
         : m_callback(callback) {}
 
+    ~CChromecastPrefsInstance() {
+        if (m_hbrDarkBg) DeleteObject(m_hbrDarkBg);
+        if (m_hbrDarkCtrl) DeleteObject(m_hbrDarkCtrl);
+    }
+
     HWND get_wnd() override { return m_hwnd; }
+
+    void ApplyTheme() {
+        m_darkMode = IsFoobarDarkMode();
+        if (m_darkMode) {
+            if (!m_hbrDarkBg) m_hbrDarkBg = CreateSolidBrush(RGB(32, 32, 32));
+            if (!m_hbrDarkCtrl) m_hbrDarkCtrl = CreateSolidBrush(RGB(45, 45, 45));
+
+            SetWindowTheme(m_comboFormat, L"DarkMode_CFD", nullptr);
+            SetWindowTheme(m_comboSr, L"DarkMode_CFD", nullptr);
+            SetWindowTheme(m_editBufferMs, L"DarkMode_Explorer", nullptr);
+            SetWindowTheme(m_btnRefresh, L"DarkMode_Explorer", nullptr);
+            SetWindowTheme(m_listDevices, L"DarkMode_Explorer", nullptr);
+            SetWindowTheme(m_chkDownmix, L"", L"");
+            SetWindowTheme(m_chkMetadata, L"", L"");
+        } else {
+            SetWindowTheme(m_comboFormat, nullptr, nullptr);
+            SetWindowTheme(m_comboSr, nullptr, nullptr);
+            SetWindowTheme(m_editBufferMs, nullptr, nullptr);
+            SetWindowTheme(m_btnRefresh, nullptr, nullptr);
+            SetWindowTheme(m_listDevices, nullptr, nullptr);
+            SetWindowTheme(m_chkDownmix, nullptr, nullptr);
+            SetWindowTheme(m_chkMetadata, nullptr, nullptr);
+        }
+        if (m_hwnd) {
+            RedrawWindow(m_hwnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN | RDW_ERASE);
+        }
+    }
 
     void CreateControls(HWND hwnd) {
         m_hwnd = hwnd;
@@ -100,8 +140,9 @@ public:
             12, 196, 473, 126, hwnd, (HMENU)IDC_LIST_DEVICES, core_api::get_my_instance(), nullptr);
         SendMessageW(m_listDevices, WM_SETFONT, (WPARAM)hFont, TRUE);
 
-        addLabel(L"Chromecast Output v1.1.1 - by devaser (https://github.com/devaser)", 12, 330, 470, 18);
+        addLabel(L"Chromecast Output v1.1.2 - by devaser (https://github.com)", 12, 330, 470, 18);
 
+        ApplyTheme();
         LoadSettings();
         RefreshDevicesList();
     }
@@ -150,7 +191,7 @@ public:
     }
 
     t_uint32 get_state() override {
-        t_uint32 state = preferences_state::resettable;
+        t_uint32 state = preferences_state::resettable | preferences_state::dark_mode_supported;
         if (HasChanged()) state |= preferences_state::changed;
         return state;
     }
@@ -199,19 +240,38 @@ public:
 
     static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         auto* self = reinterpret_cast<CChromecastPrefsInstance*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
-        if (msg == WM_COMMAND && self) {
-            int id = LOWORD(wp);
-            int code = HIWORD(wp);
-            if (id == IDC_BTN_REFRESH && code == BN_CLICKED) {
-                MdnsDiscovery::Instance().Stop();
-                MdnsDiscovery::Instance().Start();
-                SetTimer(hwnd, 1, 1500, nullptr);
-            } else if (code == CBN_SELCHANGE || code == BN_CLICKED || (id == IDC_EDIT_BUFFER_MS && code == EN_CHANGE)) {
-                self->m_callback->on_state_changed();
+        if (self) {
+            if (msg == WM_THEMECHANGED || msg == WM_SETTINGCHANGE) {
+                self->ApplyTheme();
+            } else if (msg == WM_ERASEBKGND && self->m_darkMode && self->m_hbrDarkBg) {
+                RECT rc;
+                GetClientRect(hwnd, &rc);
+                FillRect(reinterpret_cast<HDC>(wp), &rc, self->m_hbrDarkBg);
+                return 1;
+            } else if (msg == WM_CTLCOLORSTATIC && self->m_darkMode && self->m_hbrDarkBg) {
+                HDC hdc = reinterpret_cast<HDC>(wp);
+                SetTextColor(hdc, RGB(240, 240, 240));
+                SetBkColor(hdc, RGB(32, 32, 32));
+                return reinterpret_cast<LRESULT>(self->m_hbrDarkBg);
+            } else if ((msg == WM_CTLCOLOREDIT || msg == WM_CTLCOLORLISTBOX) && self->m_darkMode && self->m_hbrDarkCtrl) {
+                HDC hdc = reinterpret_cast<HDC>(wp);
+                SetTextColor(hdc, RGB(240, 240, 240));
+                SetBkColor(hdc, RGB(45, 45, 45));
+                return reinterpret_cast<LRESULT>(self->m_hbrDarkCtrl);
+            } else if (msg == WM_COMMAND) {
+                int id = LOWORD(wp);
+                int code = HIWORD(wp);
+                if (id == IDC_BTN_REFRESH && code == BN_CLICKED) {
+                    MdnsDiscovery::Instance().Stop();
+                    MdnsDiscovery::Instance().Start();
+                    SetTimer(hwnd, 1, 1500, nullptr);
+                } else if (code == CBN_SELCHANGE || code == BN_CLICKED || (id == IDC_EDIT_BUFFER_MS && code == EN_CHANGE)) {
+                    self->m_callback->on_state_changed();
+                }
+            } else if (msg == WM_TIMER && wp == 1) {
+                KillTimer(hwnd, 1);
+                self->RefreshDevicesList();
             }
-        } else if (msg == WM_TIMER && wp == 1 && self) {
-            KillTimer(hwnd, 1);
-            self->RefreshDevicesList();
         }
         return DefWindowProcW(hwnd, msg, wp, lp);
     }
@@ -224,6 +284,9 @@ public:
     HWND m_chkMetadata = nullptr;
     HWND m_listDevices = nullptr;
     HWND m_btnRefresh = nullptr;
+    bool m_darkMode = false;
+    HBRUSH m_hbrDarkBg = nullptr;
+    HBRUSH m_hbrDarkCtrl = nullptr;
     preferences_page_callback::ptr m_callback;
 };
 
